@@ -114,7 +114,7 @@ export function SubmitModal({ open, onClose, onAddProject }: SubmitModalProps) {
               new project<span className="geo-block" aria-hidden="true" />
             </h2>
             <img
-              src="/sticker-upload.png"
+              src="./sticker-upload.png"
               alt=""
               aria-hidden="true"
               className="sticker-upload-modal"

@@ -42,7 +42,7 @@ export function IntroAnimation({ onComplete }: IntroAnimationProps) {
         <div className="intro-logo-lockup">
           <div className="intro-logo-mask">
             <img
-              src="/sdslabs-logo.png"
+              src="./sdslabs-logo.png"
               alt="sdslabs"
               className="intro-logo-img"
             />
@@ -55,19 +55,19 @@ export function IntroAnimation({ onComplete }: IntroAnimationProps) {
       <div className="intro-stage intro-stage-gallery" aria-hidden={phase === 'logo'}>
         <div className="intro-gallery-scene">
           <img
-            src="/sticker-bot.png"
+            src="./sticker-bot.png"
             alt=""
             aria-hidden="true"
             className="intro-sticker intro-sticker-1"
           />
           <img
-            src="/sticker-carousel.png"
+            src="./sticker-carousel.png"
             alt=""
             aria-hidden="true"
             className="intro-sticker intro-sticker-2"
           />
           <img
-            src="/sticker-upload.png"
+            src="./sticker-upload.png"
             alt=""
             aria-hidden="true"
             className="intro-sticker intro-sticker-3"

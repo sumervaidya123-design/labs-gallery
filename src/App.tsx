@@ -301,7 +301,7 @@ export function App() {
             </nav>
           </div>
           <div className="footer-credits">
-            <img src="/sdslabs-logo.png" alt="SDSLabs" className="footer-logo-img" />
+            <img src="./sdslabs-logo.png" alt="SDSLabs" className="footer-logo-img" />
             <span>© {new Date().getFullYear()} SDSLabs, IIT Roorkee</span>
             <a href="#top">Back to top <ArrowUp size={16} /></a>
           </div>

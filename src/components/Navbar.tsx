@@ -30,7 +30,7 @@ export function Navbar({
                   onSelectNav('home');
                 }}
               >
-                <img src="/sdslabs-logo.png" alt="SDSLabs" className="brand-logo-img" />
+                <img src="./sdslabs-logo.png" alt="SDSLabs" className="brand-logo-img" />
               </a>
 
               <button
