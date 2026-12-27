@@ -108,13 +108,13 @@ export function SubmitModal({ open, onClose, onAddProject }: SubmitModalProps) {
           <X size={15} />
         </button>
 
-        <div className="modal-content" style={{ gap: 14 }}>
+        <div className="modal-content">
           <div className="upload-modal-head">
-            <h2 className="modal-title" style={{ fontSize: 22 }}>
+            <h2 className="modal-title">
               new project<span className="geo-block" aria-hidden="true" />
             </h2>
             <img
-              src="/sticker-upload.png"
+              src="./sticker-upload.png"
               alt=""
               aria-hidden="true"
               className="sticker-upload-modal"
@@ -210,7 +210,7 @@ export function SubmitModal({ open, onClose, onAddProject }: SubmitModalProps) {
                 />
               </div>
 
-              <div className="modal-actions" style={{ justifyContent: 'flex-end', paddingTop: 2 }}>
+              <div className="modal-actions">
                 <button type="submit" className="btn-primary">
                   <Plus size={15} strokeWidth={2.5} />
                   <span>add</span>

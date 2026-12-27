@@ -1,89 +1,79 @@
-import { useEffect } from 'react';
-import { ArrowUpRight, Bookmark, Github, X } from 'lucide-react';
+import { useLayoutEffect, useRef } from 'react';
+import { ArrowLeft, ArrowRight, ArrowUpRight, Github, X } from 'lucide-react';
 import { Project } from '../data/projects';
-import { ProjectMedia } from './ProjectMedia';
+import { CardArtwork } from './ProjectCard';
+import { ProjectArt } from './ProjectArt';
+import '../styles/project-viewer.css';
 
 interface ProjectModalProps {
-  project: Project | null;
-  isSaved: boolean;
-  onToggleSave: (id: string) => void;
+  project: Project;
+  projects: Project[];
+  onSelect: (project: Project) => void;
   onClose: () => void;
 }
 
 export function ProjectModal({
-  project,
-  isSaved,
-  onToggleSave,
-  onClose,
+  project, projects, onSelect, onClose,
 }: ProjectModalProps) {
-  useEffect(() => {
-    if (!project) return;
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [project, onClose]);
+  const dialog = useRef<HTMLDialogElement>(null);
+  const details = useRef<HTMLDivElement>(null);
 
-  if (!project) return null;
+  useLayoutEffect(() => {
+    const element = dialog.current!;
+    element.showModal();
+    return () => element.close();
+  }, []);
+
+  useLayoutEffect(() => {
+    details.current!.scrollTop = 0;
+    dialog.current!.scrollTop = 0;
+  }, [project.id]);
+
+  function navigate(step: number) {
+    if (projects.length < 2) return;
+    const index = projects.findIndex(p => p.id === project.id);
+    onSelect(projects[(index + step + projects.length) % projects.length]);
+  }
 
   return (
-    <div className="modal-backdrop" onClick={onClose} role="dialog" aria-modal="true">
-      <div className="modal-panel" onClick={(e) => e.stopPropagation()}>
-        <button
-          type="button"
-          className="modal-close"
-          onClick={onClose}
-          aria-label="close modal"
-        >
-          <X size={16} />
-        </button>
-
-        <div className="modal-hero-screen">
-          <ProjectMedia src={project.image} alt={project.name} lazy={false} />
-        </div>
-
-        <div className="modal-content">
-          <div className="modal-header-row">
-            <h2 className="modal-title">
-              {project.name}
-              <span className="geo-block" aria-hidden="true" />
-            </h2>
-
-            <button
-              type="button"
-              className={`btn-outline ${isSaved ? 'has-active' : ''}`}
-              onClick={() => onToggleSave(project.id)}
-            >
-              <Bookmark size={14} fill={isSaved ? 'currentColor' : 'none'} />
-              <span>{isSaved ? 'saved' : 'save'}</span>
-            </button>
-          </div>
-
-          <p className="modal-desc">{project.description}</p>
-
-          <div className="modal-actions">
-            <a
-              href={project.liveUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-primary"
-            >
-              <span>visit project</span>
-              <ArrowUpRight size={15} />
-            </a>
-            <a
-              href={project.repoUrl}
-              target="_blank"
-              rel="noreferrer"
-              className="btn-outline"
-            >
-              <Github size={15} />
-              <span>view source</span>
-            </a>
-          </div>
+    <dialog ref={dialog} className="project-viewer" aria-labelledby="viewer-title"
+      onCancel={onClose}
+      onKeyDown={event => {
+        if (event.altKey || event.metaKey || event.ctrlKey) return;
+        if (event.key === 'ArrowLeft') navigate(-1);
+        if (event.key === 'ArrowRight') navigate(1);
+      }}>
+      <div className="viewer-controls">
+        <button aria-label="Close project" onClick={onClose}><X /></button>
+        {projects.length > 1 && <>
+          <button aria-label="Previous project" onClick={() => navigate(-1)}><ArrowLeft /></button>
+          <button aria-label="Next project" onClick={() => navigate(1)}><ArrowRight /></button>
+        </>}
+      </div>
+      <div className="viewer-stage" onClick={event => {
+        if (event.target === event.currentTarget) onClose();
+      }}>
+        <div key={project.id} className="gallery-tile viewer-art" data-project={project.id}>
+          <CardArtwork project={project} lazy={false} />
         </div>
       </div>
-    </div>
+      <div className="viewer-details" ref={details}>
+        <div className="viewer-avatar" aria-hidden="true"><ProjectArt name={project.name} /></div>
+        <span>{project.type}</span>
+        <h2 id="viewer-title" aria-live="polite">{project.name}</h2>
+        <p>{project.description}</p>
+        <time>{project.year}</time>
+        <dl>
+          <div><dt>Team</dt><dd>{project.team}</dd></div>
+          <div><dt>Makers</dt><dd>{project.makers.join(', ')}</dd></div>
+          <div><dt>Status</dt><dd>{project.status}</dd></div>
+          <div><dt>Stack</dt><dd>{project.stack.join(', ')}</dd></div>
+        </dl>
+        <div className="viewer-links">
+          {project.liveUrl && <a href={project.liveUrl} target="_blank" rel="noreferrer">Visit project <ArrowUpRight size={16} /></a>}
+          {project.repoUrl && <a href={project.repoUrl} target="_blank" rel="noreferrer"><Github size={16} /> Source</a>}
+        </div>
+      </div>
+    </dialog>
   );
 }

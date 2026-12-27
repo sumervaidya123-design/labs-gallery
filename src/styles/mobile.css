@@ -1,0 +1,56 @@
+@media (max-width: 720px) {
+  .app-shell { --section-space: 48px; }
+  .opening { min-height: auto; border: 0; }
+  .opening .navbar-inner { padding-block: 16px; }
+  .gallery-hero { padding: 24px var(--gutter) 24px; }
+  .gallery-hero .gallery-label {
+    border: 0;
+    padding: 0;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--caption);
+  }
+  .gallery-hero .gallery-label::before {
+    content: '';
+    width: 4px;
+    height: 14px;
+    background: var(--brand);
+  }
+  .gallery-hero h1 {
+    font: var(--display);
+    font-size: clamp(32px, 8.5vw, 36px);
+    letter-spacing: -.05em;
+    line-height: 1.04;
+    margin: 16px 0 20px;
+    text-wrap: balance;
+  }
+  .gallery-hero h1 span { display: inline; }
+  .hero-summary { color: var(--secondary); text-wrap: pretty; }
+  .opening .strip-footer { display: none; }
+  .opening .strip {
+    --width: clamp(148px, 46vw, 244px);
+    height: auto;
+    --strip-gap: 12px;
+    scroll-padding-inline: var(--gutter);
+  }
+  .strip .strip-card {
+    transform: none !important;
+    border-radius: var(--radius-panel);
+  }
+  .app-shell .main-container { padding-top: 0; }
+  .gallery-heading {
+    margin: 28px 0 24px;
+    padding-top: 24px;
+    border-top: 1px solid var(--divider);
+    gap: 8px;
+  }
+  .app-shell .gallery-heading button {
+    background: transparent;
+    color: var(--link);
+    padding: 8px 0;
+    gap: 4px;
+  }
+  .app-shell .gallery-heading button:hover { background: transparent; color: var(--link-hover); }
+  .main-gallery-section .gallery-grid { padding-top: 8px; }
+}

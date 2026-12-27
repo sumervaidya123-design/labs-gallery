@@ -393,8 +393,5 @@ export const PROJECTS: Project[] = [
 
 export const FILTER_OPTIONS = {
   types: ['web app', 'game engine', 'security', 'infra', 'ai & ml', 'interactive'] as ProjectType[],
-  stacks: ['react', 'typescript', 'c++', 'go', 'python', 'docker', 'webgl'],
   statuses: ['flagship', 'active', 'open source', 'archive'] as ProjectStatus[],
-  years: [2026, 2025, 2024],
-  makers: ['core dev', 'design', 'game dev', 'security', 'data', 'infra'],
 };

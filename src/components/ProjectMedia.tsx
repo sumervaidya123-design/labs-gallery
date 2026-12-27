@@ -1,3 +1,4 @@
+import { ProjectArt } from './ProjectArt';
 import { useState } from 'react';
 
 interface ProjectMediaProps {
@@ -18,13 +19,7 @@ export function ProjectMedia({
   const [errored, setErrored] = useState(false);
 
   if (!src || errored) {
-    return (
-      <div className="card-screen" aria-hidden="true">
-        <div className="screen-center-motif">
-          <span className="screen-motif-block" />
-        </div>
-      </div>
-    );
+    return <ProjectArt name={alt} />;
   }
 
   const isVideo = VIDEO_EXT_RE.test(src) || src.startsWith('data:video/');
