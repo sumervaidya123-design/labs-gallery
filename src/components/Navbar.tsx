@@ -1,15 +1,12 @@
-import { Bookmark, Moon, Search, Sun } from 'lucide-react';
+import { Moon, Search, Sun } from 'lucide-react';
 
 interface NavbarProps {
   activeNav: string;
   onSelectNav: (nav: string) => void;
   onOpenSearch: () => void;
   onOpenSubmit: () => void;
-  savedCount: number;
-  showSavedOnly: boolean;
-  onToggleSavedOnly: () => void;
   theme: 'dark' | 'light';
-  onToggleTheme: () => void;
+  onToggleTheme: React.MouseEventHandler<HTMLButtonElement>;
 }
 
 export function Navbar({
@@ -17,9 +14,6 @@ export function Navbar({
   onSelectNav,
   onOpenSearch,
   onOpenSubmit,
-  savedCount,
-  showSavedOnly,
-  onToggleSavedOnly,
   theme,
   onToggleTheme,
 }: NavbarProps) {
@@ -36,8 +30,7 @@ export function Navbar({
                   onSelectNav('home');
                 }}
               >
-                <img src="/sdslabs-logo.png" alt="sdslabs" className="brand-logo-img" />
-                <span className="brand-logo-sub">gallery</span>
+                <img src="/sdslabs-logo.png" alt="SDSLabs" className="brand-logo-img" />
               </a>
 
               <button
@@ -90,27 +83,13 @@ export function Navbar({
               type="button"
               className="btn-outline nav-search-expand"
               onClick={onOpenSearch}
-              title="search the gallery"
-              aria-label="search the gallery"
+              title="Browse gallery"
+              aria-label="Browse gallery"
             >
               <span className="nav-search-icon">
                 <Search size={15} strokeWidth={2.2} />
               </span>
-              <span className="nav-search-label">search the gallery</span>
-            </button>
-
-            <button
-              type="button"
-              className={`btn-outline btn-icon-only ${showSavedOnly ? 'has-active' : ''}`}
-              onClick={onToggleSavedOnly}
-              title={savedCount > 0 ? `saved (${savedCount})` : 'saved projects'}
-              aria-label="view bookmarked projects"
-            >
-              <Bookmark
-                size={15}
-                strokeWidth={2.2}
-                fill={showSavedOnly ? 'currentColor' : 'none'}
-              />
+              <span className="nav-search-label">Browse gallery</span>
             </button>
 
             <button

@@ -1,67 +1,97 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Lightbulb, Plus } from 'lucide-react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { PROJECTS, Project } from './data/projects';
+import { ArrowUp, ArrowUpRight, Github } from 'lucide-react';
+import { FooterWordmark } from './components/FooterWordmark';
+import './styles/footer.css';
 import { Navbar } from './components/Navbar';
 import { FilterBar, FilterState } from './components/FilterBar';
 import { ProjectCard } from './components/ProjectCard';
 import { ProjectModal } from './components/ProjectModal';
 import { CommandSearch } from './components/CommandSearch';
 import { SubmitModal } from './components/SubmitModal';
-import { CoverflowSection, MarqueeSection } from './components/ShowcaseCarousels';
+import { ProjectStrip } from './components/ShowcaseCarousels';
 import { IntroAnimation } from './components/IntroAnimation';
 
 const INITIAL_FILTERS: FilterState = {
-  query: '',
   type: 'all',
   stack: 'all',
   status: 'all',
   year: 'all',
-  maker: 'all',
-  featuredOnly: false,
-  savedOnly: false,
   sort: 'featured',
 };
 
-const STORAGE_KEY = 'sdslabs_gallery_saved_v1';
+const VIEW_KEY = 'sdslabs_gallery_views_v1';
 const THEME_KEY = 'sdslabs_gallery_theme_v1';
 
 export function App() {
   const [theme, setTheme] = useState<'dark' | 'light'>(() => {
     try {
       const saved = localStorage.getItem(THEME_KEY);
-      return saved === 'light' ? 'light' : 'dark';
+      return saved === 'dark' ? 'dark' : 'light';
     } catch {
       return 'dark';
     }
   });
   const [introKey, setIntroKey] = useState<number>(1);
-  const [showIntro, setShowIntro] = useState<boolean>(true);
+  const [showIntro, setShowIntro] = useState<boolean>(false);
   const [projects, setProjects] = useState<Project[]>(PROJECTS);
   const [filters, setFilters] = useState<FilterState>(INITIAL_FILTERS);
   const [activeNav, setActiveNav] = useState<string>('projects');
   const [selectedProject, setSelectedProject] = useState<Project | null>(null);
+  const [views, setViews] = useState<Record<string, number>>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(VIEW_KEY) || '{}') ?? {};
+    } catch {
+      return {};
+    }
+  });
+
+  // Keep navigation stable even if opening a project changes its view ranking.
+  const [viewerOrder, setViewerOrder] = useState(projects);
+  function viewProject(project: Project, order = projects) {
+    setViewerOrder(order);
+    const next = { ...views, [project.id]: (views[project.id] || 0) + 1 };
+    setViews(next);
+    try {
+      localStorage.setItem(VIEW_KEY, JSON.stringify(next));
+    } catch {
+      // Continue counting in memory if storage is unavailable.
+    }
+    setSelectedProject(project);
+  }
+
+  const [pastSearches, setPastSearches] = useState<string[]>([]);
   const [searchOpen, setSearchOpen] = useState(false);
   const [submitOpen, setSubmitOpen] = useState(false);
   const mainSectionRef = useRef<HTMLDivElement>(null);
 
-  const [savedIds, setSavedIds] = useState<string[]>(() => {
-    try {
-      const raw = localStorage.getItem(STORAGE_KEY);
-      return raw ? JSON.parse(raw) : [];
-    } catch {
-      return [];
+  const toggleTheme = (event: React.MouseEvent<HTMLButtonElement>) => {
+    const root = document.documentElement;
+    if (root.classList.contains('theme-reveal')) return;
+    const update = () => setTheme(t => t === 'dark' ? 'light' : 'dark');
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      update();
+      return;
     }
-  });
 
-  const toggleTheme = () => {
-    document.documentElement.classList.add('theme-transitioning');
-    setTheme((t) => (t === 'dark' ? 'light' : 'dark'));
-    window.setTimeout(() => {
-      document.documentElement.classList.remove('theme-transitioning');
-    }, 480);
+    const rect = event.currentTarget.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    // Reach the farthest corner even when the toggle moves on narrow screens.
+    const radius = Math.hypot(Math.max(x, innerWidth - x), Math.max(y, innerHeight - y));
+    root.style.setProperty('--theme-origin', `${x}px ${y}px`);
+    root.style.setProperty('--theme-radius', `${Math.ceil(radius)}px`);
+    root.classList.add('theme-reveal');
+    const transition = document.startViewTransition(() => flushSync(update));
+    transition.finished.finally(() => {
+      root.classList.remove('theme-reveal');
+      root.style.removeProperty('--theme-origin');
+      root.style.removeProperty('--theme-radius');
+    });
   };
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
     try {
       localStorage.setItem(THEME_KEY, theme);
@@ -69,14 +99,6 @@ export function App() {
       // ignore storage errors
     }
   }, [theme]);
-
-  useEffect(() => {
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedIds));
-    } catch {
-      // ignore storage errors
-    }
-  }, [savedIds]);
 
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -88,12 +110,6 @@ export function App() {
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
-
-  const toggleSave = (id: string) => {
-    setSavedIds((prev) =>
-      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id]
-    );
-  };
 
   const updateFilters = (patch: Partial<FilterState>) => {
     setFilters((prev) => ({ ...prev, ...patch }));
@@ -124,38 +140,12 @@ export function App() {
     });
   };
 
-  const hasActiveFilters =
-    filters.query.trim() !== '' ||
-    filters.type !== 'all' ||
-    filters.stack !== 'all' ||
-    filters.status !== 'all' ||
-    filters.year !== 'all' ||
-    filters.maker !== 'all' ||
-    filters.featuredOnly ||
-    filters.savedOnly;
-
   const filteredProjects = useMemo(() => {
-    const q = filters.query.trim().toLowerCase();
-
     const list = projects.filter((p) => {
-      if (q) {
-        const hay = [p.name, p.tagline, p.team, p.type, ...p.stack, ...p.makers]
-          .join(' ')
-          .toLowerCase();
-        if (!hay.includes(q)) return false;
-      }
       if (filters.type !== 'all' && p.type !== filters.type) return false;
-      if (
-        filters.stack !== 'all' &&
-        !p.stack.some((s) => s.toLowerCase().includes(filters.stack.toLowerCase()))
-      ) {
-        return false;
-      }
+      if (filters.stack !== 'all' && !p.stack.includes(filters.stack)) return false;
       if (filters.status !== 'all' && p.status !== filters.status) return false;
-      if (filters.year !== 'all' && p.year !== filters.year) return false;
-      if (filters.maker !== 'all' && !p.makers.includes(filters.maker)) return false;
-      if (filters.featuredOnly && !p.featured) return false;
-      if (filters.savedOnly && !savedIds.includes(p.id)) return false;
+      if (filters.year !== 'all' && String(p.year) !== filters.year) return false;
       return true;
     });
 
@@ -164,25 +154,17 @@ export function App() {
       sorted.sort((a, b) => Number(b.featured) - Number(a.featured) || b.stars - a.stars);
     } else if (filters.sort === 'newest') {
       sorted.sort((a, b) => b.year - a.year || b.stars - a.stars);
+    } else if (filters.sort === 'oldest') {
+      sorted.sort((a, b) => a.year - b.year);
+    } else if (filters.sort === 'views') {
+      sorted.sort((a, b) => (views[b.id] || 0) - (views[a.id] || 0));
     } else if (filters.sort === 'stars') {
       sorted.sort((a, b) => b.stars - a.stars);
     } else if (filters.sort === 'alpha') {
       sorted.sort((a, b) => a.name.localeCompare(b.name));
     }
     return sorted;
-  }, [projects, filters, savedIds]);
-
-  const headingText =
-    activeNav === 'experiments'
-      ? 'browse experiments'
-      : activeNav === 'open-source'
-        ? 'open source releases'
-        : filters.savedOnly
-          ? 'saved projects'
-          : 'browse all projects';
-
-  const topBatch = filteredProjects.slice(0, 6);
-  const bottomBatch = filteredProjects.slice(6);
+  }, [projects, filters, views]);
 
   return (
     <div className={`app-shell ${showIntro ? 'intro-active' : 'intro-revealed'}`} id="top">
@@ -233,207 +215,114 @@ export function App() {
         </defs>
       </svg>
 
-      {/* Global Film Grain Texture */}
-      <div className="film-grain-overlay" aria-hidden="true" />
-
-      {/* Header Zone with Grainy Red-to-Black Gradient */}
-      <div className="header-fluted-zone">
-        <div className="header-grain-gradient" aria-hidden="true">
-          <div className="grain-gradient-texture" />
-        </div>
-
+      <div className="opening">
         <Navbar
           activeNav={activeNav}
           onSelectNav={handleSelectNav}
           onOpenSearch={() => setSearchOpen(true)}
           onOpenSubmit={() => setSubmitOpen(true)}
-          savedCount={savedIds.length}
-          showSavedOnly={filters.savedOnly}
-          onToggleSavedOnly={() => updateFilters({ savedOnly: !filters.savedOnly })}
           theme={theme}
           onToggleTheme={toggleTheme}
         />
 
-        <div className="gallery-header-wrap">
-          <section className="gallery-header">
-            <h1 className="gallery-title">
-              THINK. BUILD. SHIP.
-              <img
-                src="/sticker-bot.png"
-                alt=""
-                aria-hidden="true"
-                className="sticker sticker-headline"
-              />
-            </h1>
-          </section>
+        <div className="gallery-hero">
+          <p className="gallery-label">Project gallery</p>
+          <h1>Discover projects built by the <span>SDSLabs community</span></h1>
+          <p className="hero-summary">
+            Explore game engines, campus apps and creative experiments.
+            {' '}Try a demo or see how students at IIT Roorkee built it.
+          </p>
         </div>
+
+        <ProjectStrip projects={projects} onSelectProject={viewProject}
+          paused={showIntro || searchOpen || submitOpen || !!selectedProject} />
       </div>
 
-      {/* Pure Black Gallery Area */}
       <main className="main-container">
-        {/* Focused Pitch Callout Between Headline & Marquee */}
-        <div className="announcement-wrap">
-          <div className="announcement-pill">
-            <span className="announcement-badge" aria-hidden="true">
-              <Lightbulb size={17} strokeWidth={2.4} color="#000000" />
-            </span>
-            <span className="announcement-text">
-              have an idea for campus? we design &amp; engineer software at iit roorkee.
-            </span>
-            <button
-              type="button"
-              className="announcement-cta"
-              onClick={() => setSubmitOpen(true)}
-            >
-              pitch a project
-            </button>
-          </div>
-        </div>
-
-        {/* Top Dual Infinite Marquee (hidden in saved view) */}
-        {!filters.savedOnly && (
-          <MarqueeSection projects={projects} onSelectProject={setSelectedProject} />
-        )}
-
-        {/* Main All Projects Section with 3D Coverflow Mid-Break */}
         <div ref={mainSectionRef} className="main-gallery-section">
-          <div className="panels-radial-glow" aria-hidden="true">
-            <div className="grain-gradient-texture" />
+          <div className="gallery-heading">
+            <h2>Projects</h2>
           </div>
-
           <FilterBar
             filters={filters}
             onChange={updateFilters}
             onReset={resetFilters}
-            totalCount={filteredProjects.length}
-            hasActiveFilters={hasActiveFilters}
+            projects={projects}
           />
 
           {filteredProjects.length === 0 ? (
-            filters.savedOnly ? null : (
-              <section className="gallery-grid" aria-label="project gallery">
-                <div className="empty-state">
-                  <span className="geo-bar" />
-                  <h3>no projects match your filters.</h3>
-                  <p>
-                    try clearing a filter pill or searching for another stack like c++, go, or react.
-                  </p>
-                  <button
-                    type="button"
-                    className="btn-primary"
-                    style={{ marginTop: 8 }}
-                    onClick={resetFilters}
-                  >
-                    reset all filters
-                  </button>
-                </div>
-              </section>
-            )
-          ) : filters.savedOnly ? (
-            <section className="gallery-grid" aria-label="saved projects">
-              {filteredProjects.map((project, index) => (
+            <div className="empty-state">
+              <h3>No projects match your filters.</h3>
+              <button type="button" className="btn-primary" onClick={resetFilters}>Show all projects</button>
+            </div>
+          ) : (
+            <section className="gallery-grid" aria-label="project gallery">
+              {filteredProjects.map((project) => (
                 <ProjectCard
                   key={project.id}
                   project={project}
-                  index={index}
-                  isSaved={savedIds.includes(project.id)}
-                  onToggleSave={toggleSave}
-                  onSelect={setSelectedProject}
+                  onSelect={p => viewProject(p, filteredProjects)}
                 />
               ))}
             </section>
-          ) : (
-            <>
-              <section className="gallery-grid" aria-label="project gallery top">
-                {topBatch.map((project, index) => (
-                  <ProjectCard
-                    key={project.id}
-                    project={project}
-                    index={index}
-                    isSaved={savedIds.includes(project.id)}
-                    onToggleSave={toggleSave}
-                    onSelect={setSelectedProject}
-                  />
-                ))}
-              </section>
-
-              {/* 3D Coverflow Break Inside All Projects */}
-              <CoverflowSection projects={projects} onSelectProject={setSelectedProject} />
-
-              {bottomBatch.length > 0 && (
-                <section className="gallery-grid" aria-label="project gallery continued">
-                  {bottomBatch.map((project, index) => (
-                    <ProjectCard
-                      key={project.id}
-                      project={project}
-                      index={index + 6}
-                      isSaved={savedIds.includes(project.id)}
-                      onToggleSave={toggleSave}
-                      onSelect={setSelectedProject}
-                    />
-                  ))}
-                </section>
-              )}
-            </>
           )}
         </div>
       </main>
 
-      <footer className="site-footer">
-        <div className="footer-grain-gradient" aria-hidden="true">
-          <div className="grain-gradient-texture" />
-        </div>
-        <div className="footer-inner">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 14 }}>
-            <img src="/sdslabs-logo.png" alt="sdslabs" className="footer-logo-img" />
-            <span>software development section · iit roorkee</span>
-          </div>
-          <div className="footer-links">
-            <span className="footer-github-wrap">
-              <img
-                src="/sticker-peek.png"
-                alt=""
-                aria-hidden="true"
-                className="sticker-footer-peek"
-              />
-              <a href="https://github.com/sdslabs" target="_blank" rel="noreferrer">
-                github
-              </a>
-            </span>
-            <a href="https://sdslabs.co" target="_blank" rel="noreferrer">
-              sdslabs.co
-            </a>
-            <a href="https://blog.sdslabs.co" target="_blank" rel="noreferrer">
-              blog
-            </a>
-            <button
-              type="button"
-              className="footer-replay-btn"
-              onClick={() => {
-                window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-                setIntroKey((k) => k + 1);
+      <footer className="gallery-footer">
+        <div className="footer-info">
+          <div className="footer-content">
+            <section className="footer-invite">
+              <p>Get involved</p>
+              <h2>Have a project in mind?</h2>
+              <p>Share your idea with the SDSLabs community at IIT Roorkee.</p>
+              <button onClick={() => setSubmitOpen(true)}>Pitch a project <ArrowUpRight size={18} /></button>
+            </section>
+            <nav aria-label="Gallery">
+              <h3>Gallery</h3>
+              <button onClick={() => handleSelectNav('projects')}>All projects</button>
+              <button onClick={() => handleSelectNav('experiments')}>Experiments</button>
+            </nav>
+            <nav aria-label="SDSLabs">
+              <h3>SDSLabs</h3>
+              <a href="https://sdslabs.co">About us</a>
+              <a href="https://team.sdslabs.co">Team</a>
+              <a href="https://blog.sdslabs.co">Blog</a>
+            </nav>
+            <nav aria-label="Connect">
+              <h3>Connect</h3>
+              <a href="https://github.com/sdslabs"><Github size={16} /> GitHub</a>
+              <button onClick={() => setSearchOpen(true)}>Browse gallery</button>
+              <button onClick={() => {
+                window.scrollTo({ top: 0, behavior: 'instant' });
+                setIntroKey(k => k + 1);
                 setShowIntro(true);
-              }}
-            >
-              replay intro
-            </button>
+              }}>Replay intro</button>
+            </nav>
+          </div>
+          <div className="footer-credits">
+            <img src="/sdslabs-logo.png" alt="SDSLabs" className="footer-logo-img" />
+            <span>© {new Date().getFullYear()} SDSLabs, IIT Roorkee</span>
+            <a href="#top">Back to top <ArrowUp size={16} /></a>
           </div>
         </div>
+        <FooterWordmark theme={theme} />
       </footer>
 
-      <ProjectModal
+      {selectedProject && <ProjectModal
         project={selectedProject}
-        isSaved={selectedProject ? savedIds.includes(selectedProject.id) : false}
-        onToggleSave={toggleSave}
+        projects={viewerOrder}
+        onSelect={p => viewProject(p, viewerOrder)}
         onClose={() => setSelectedProject(null)}
-      />
+      />}
 
-      <CommandSearch
-        open={searchOpen}
+      {searchOpen && <CommandSearch
+        pastSearches={pastSearches}
+        onHistoryChange={setPastSearches}
         projects={projects}
         onClose={() => setSearchOpen(false)}
-        onSelectProject={setSelectedProject}
-      />
+        onSelectProject={viewProject}
+      />}
 
       <SubmitModal
         open={submitOpen}
@@ -441,15 +330,6 @@ export function App() {
         onAddProject={(proj) => setProjects((prev) => [proj, ...prev])}
       />
 
-      <button
-        type="button"
-        className="fab-propose-btn"
-        onClick={() => setSubmitOpen(true)}
-        aria-label="propose a new project"
-        title="propose a new project"
-      >
-        <Plus size={22} strokeWidth={2.4} />
-      </button>
     </div>
   );
 }
